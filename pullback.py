@@ -14,6 +14,7 @@ Env vars: DERIV_APP_ID, TELEGRAM_TOKEN, TELEGRAM_CHAT_ID
 """
 import json
 import os
+import time
 
 import requests
 import websocket  # pip install websocket-client
@@ -97,10 +98,25 @@ def atr(candles, period=14):
 
 
 # ---------- data ----------
+def connect(retries=4):
+    """Open the Deriv WebSocket, retrying on 520/timeouts with a growing delay."""
+    last = None
+    for attempt in range(retries):
+        try:
+            return websocket.create_connection(
+                f"wss://ws.derivws.com/websockets/v3?app_id={APP_ID}",
+                timeout=20,
+                origin="https://deriv.com",
+                header=["User-Agent: Mozilla/5.0 (compatible; pullback-bot)"],
+            )
+        except Exception as e:
+            last = e
+            time.sleep(3 * (attempt + 1))
+    raise RuntimeError(f"connect failed after {retries} tries: {last}")
+
+
 def fetch_candles(symbol):
-    ws = websocket.create_connection(
-        f"wss://ws.derivws.com/websockets/v3?app_id={APP_ID}", timeout=20
-    )
+    ws = connect()
     try:
         ws.send(json.dumps({
             "ticks_history": symbol,
