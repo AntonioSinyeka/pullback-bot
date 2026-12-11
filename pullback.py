@@ -182,11 +182,13 @@ def format_signal(s):
 
 def main():
     found = 0
+    errors = []
     for symbol, rule in SYMBOLS.items():
         try:
             sig = check_signal(symbol, rule)
         except Exception as e:
             print(f"{symbol}: error - {e}")
+            errors.append(symbol)
             continue
         if sig:
             found += 1
@@ -195,6 +197,18 @@ def main():
         else:
             print(f"{symbol}: no signal")
     print(f"Done. {found} signal(s).")
+
+    # Run summary: sent on every run so you know the bot is alive
+    if os.getenv("SEND_SUMMARY", "1") == "1":
+        checked = len(SYMBOLS) - len(errors)
+        summary = (
+            f"✅ Pullback bot ran\n"
+            f"Checked: {checked}/{len(SYMBOLS)} symbols\n"
+            f"Signals this run: {found}"
+        )
+        if errors:
+            summary += f"\n⚠️ Errors: {', '.join(errors)}"
+        send_telegram(summary)
 
 
 if __name__ == "__main__":
